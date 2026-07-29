@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Casework — Client Management</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --paper:#EFEAE0; --paper-raised:#F7F4EC; --ink:#242C24; --ink-soft:#5C6459;
+    --moss:#5B6E4F; --moss-dark:#42513A; --clay:#A8542E; --gold:#B8901F;
+    --line:#D9D2C1; --line-soft:#E5DFD1; --white:#FFFFFF; --radius:3px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;-webkit-font-smoothing:antialiased;}
+  .app{display:flex;min-height:100vh;}
+  .sidebar{width:220px;flex-shrink:0;background:var(--moss-dark);color:#EDE9DC;display:flex;flex-direction:column;padding:24px 0;}
+  .brand{padding:0 20px 20px 20px;border-bottom:1px solid rgba(237,233,220,0.15);margin-bottom:14px;}
+  .brand-mark{font-family:'Fraunces',serif;font-size:22px;font-weight:600;}
+  .brand-sub{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;color:#B9C4AC;margin-top:4px;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:11px 20px;font-size:14px;font-weight:500;color:#D9D8C9;cursor:pointer;border-left:3px solid transparent;transition:background .12s ease, border-color .12s ease;}
+  .nav-item .tab-num{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#8FA07F;width:16px;}
+  .nav-item:hover{background:rgba(237,233,220,0.06);}
+  .nav-item.active{background:rgba(237,233,220,0.1);border-left-color:var(--gold);color:#fff;}
+  .nav-item.active .tab-num{color:var(--gold);}
+  .sidebar-foot{margin-top:auto;padding:16px 20px 4px 20px;font-size:11px;color:#8FA07F;border-top:1px solid rgba(237,233,220,0.15);}
+  .notif-wrap{padding:0 20px 14px 20px;position:relative;}
+  .notif-bell-btn{display:flex;align-items:center;gap:8px;width:100%;background:rgba(237,233,220,0.08);border:1px solid rgba(237,233,220,0.15);border-radius:var(--radius);padding:9px 12px;cursor:pointer;color:#EDE9DC;font-size:13px;font-weight:500;font-family:inherit;text-align:left;}
+  .notif-bell-btn:hover{background:rgba(237,233,220,0.14);}
+  .notif-badge{background:var(--clay);color:#fff;font-size:11px;font-weight:600;padding:1px 7px;border-radius:20px;margin-left:auto;}
+  .notif-panel{position:absolute;top:100%;left:20px;right:20px;margin-top:6px;background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(0,0,0,0.25);z-index:50;max-height:360px;overflow-y:auto;color:var(--ink);}
+  .notif-panel-head{padding:12px 14px;font-family:'Fraunces',serif;font-size:14px;font-weight:600;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;}
+  .notif-panel-head span{font-family:'IBM Plex Sans',sans-serif;font-size:11px;font-weight:500;color:var(--ink-soft);cursor:pointer;}
+  .notif-item{padding:10px 14px;border-bottom:1px solid var(--line-soft);cursor:pointer;font-size:12.5px;}
+  .notif-item:hover{background:var(--paper);}
+  .notif-item:last-child{border-bottom:none;}
+  .notif-item-title{font-weight:500;color:var(--ink);}
+  .notif-item-overdue{color:var(--clay);font-weight:600;}
+  .notif-item-sub{color:var(--ink-soft);margin-top:2px;}
+  .notif-empty{padding:20px 14px;font-size:12.5px;color:var(--ink-soft);text-align:center;}
+  .who-am-i{padding:10px 20px;font-size:12px;color:#C9D4BC;border-top:1px solid rgba(237,233,220,0.15);margin-top:8px;}
+  .who-am-i b{color:#fff;display:block;font-size:13px;margin-bottom:2px;}
+  .signout-link{color:var(--gold);cursor:pointer;font-size:11px;margin-top:6px;display:inline-block;}
+  .main{flex:1;padding:36px 44px;max-width:1100px;}
+  .page-head{margin-bottom:28px;}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--moss);margin-bottom:6px;}
+  h1{font-family:'Fraunces',serif;font-size:30px;font-weight:600;margin:0;color:var(--ink);}
+  .page-sub{color:var(--ink-soft);font-size:14px;margin-top:6px;}
+  .btn{font-family:'IBM Plex Sans',sans-serif;font-size:13.5px;font-weight:500;padding:9px 16px;border-radius:var(--radius);border:1px solid var(--moss);background:var(--moss);color:#fff;cursor:pointer;transition:background .12s ease, transform .05s ease;}
+  .btn:hover{background:var(--moss-dark);}
+  .btn:active{transform:translateY(1px);}
+  .btn-ghost{background:transparent;color:var(--ink);border:1px solid var(--line);}
+  .btn-ghost:hover{background:var(--paper-raised);}
+  .btn-small{padding:5px 10px;font-size:12px;}
+  .btn-danger{border-color:var(--clay);color:var(--clay);background:transparent;}
+  .btn-danger:hover{background:var(--clay);color:#fff;}
+  .stat-row{display:flex;gap:14px;margin-bottom:28px;flex-wrap:wrap;}
+  .stat-card{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;min-width:150px;flex:1;}
+  .stat-num{font-family:'Fraunces',serif;font-size:28px;font-weight:600;color:var(--ink);}
+  .stat-label{font-size:12px;color:var(--ink-soft);margin-top:2px;}
+  .stat-card.alert .stat-num{color:var(--clay);}
+  .section-title{font-family:'Fraunces',serif;font-size:17px;font-weight:600;margin:26px 0 12px 0;color:var(--ink);}
+  .client-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
+  .client-card{background:var(--paper-raised);border:1px solid var(--line);border-left:5px solid var(--moss);border-radius:var(--radius);padding:14px 16px;cursor:pointer;position:relative;transition:box-shadow .12s ease, transform .08s ease;}
+  .client-card:hover{box-shadow:0 3px 10px rgba(36,44,36,0.08);transform:translateY(-1px);}
+  .client-card.status-closed{border-left-color:var(--ink-soft);opacity:0.7;}
+  .client-card.status-onhold{border-left-color:var(--gold);}
+  .case-id{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink-soft);letter-spacing:0.03em;}
+  .client-name{font-family:'Fraunces',serif;font-size:17px;font-weight:600;margin:3px 0 6px 0;}
+  .client-meta{font-size:12px;color:var(--ink-soft);line-height:1.6;}
+  .status-pill{display:inline-block;font-size:10.5px;font-weight:500;padding:2px 8px;border-radius:20px;margin-top:8px;text-transform:uppercase;letter-spacing:0.04em;}
+  .status-active{background:#DDE6D4;color:var(--moss-dark);}
+  .status-onhold{background:#EEDFB8;color:#8A6B12;}
+  .status-closed{background:#E2DFD6;color:var(--ink-soft);}
+  .empty-state{border:1px dashed var(--line);border-radius:var(--radius);padding:36px 20px;text-align:center;color:var(--ink-soft);font-size:14px;}
+  .search-bar{display:flex;gap:10px;margin-bottom:10px;}
+  .search-bar input{flex:1;font-family:'IBM Plex Sans',sans-serif;font-size:14px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;color:var(--ink);}
+  .search-bar select{font-family:'IBM Plex Sans',sans-serif;font-size:13px;padding:9px 10px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;color:var(--ink);}
+  .search-bar input:focus, .search-bar select:focus{outline:2px solid var(--moss);outline-offset:1px;border-color:var(--moss);}
+  .form-card{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius);padding:22px;max-width:520px;margin-bottom:20px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12px;font-weight:500;color:var(--ink-soft);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.03em;}
+  .field input, .field textarea, .field select{width:100%;font-family:'IBM Plex Sans',sans-serif;font-size:14px;padding:9px 11px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;color:var(--ink);}
+  .field input:focus, .field textarea:focus, .field select:focus{outline:2px solid var(--moss);outline-offset:1px;border-color:var(--moss);}
+  .field textarea{min-height:80px;resize:vertical;}
+  .field-row{display:flex;gap:12px;}
+  .field-row .field{flex:1;}
+  .back-link{font-size:13px;color:var(--moss-dark);cursor:pointer;margin-bottom:16px;display:inline-flex;align-items:center;gap:5px;font-weight:500;}
+  .back-link:hover{text-decoration:underline;}
+  .detail-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:20px;}
+  .detail-name{font-family:'Fraunces',serif;font-size:26px;font-weight:600;}
+  .detail-meta-row{display:flex;gap:20px;margin-top:8px;flex-wrap:wrap;}
+  .detail-meta-item{font-size:13px;color:var(--ink-soft);}
+  .detail-meta-item b{color:var(--ink);font-weight:500;}
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:18px;}
+  .tab-btn{padding:9px 16px;font-size:13.5px;font-weight:500;background:transparent;border:none;border-bottom:2px solid transparent;cursor:pointer;color:var(--ink-soft);font-family:inherit;}
+  .tab-btn.active{color:var(--moss-dark);border-bottom-color:var(--moss);}
+  .note-item, .followup-item, .referral-item{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;}
+  .note-date, .item-date{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);}
+  .note-text{font-size:14px;margin-top:6px;line-height:1.55;}
+  .item-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .row-actions{display:flex;gap:6px;flex-shrink:0;align-items:center;}
+  .due-badge{font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:0.03em;}
+  .due-soon{background:#F2DCC9;color:var(--clay);}
+  .due-ok{background:#DDE6D4;color:var(--moss-dark);}
+  .due-done{background:#E2DFD6;color:var(--ink-soft);}
+  .report-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .report-card{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;}
+  .report-card h3{font-family:'Fraunces',serif;font-size:15px;margin:0 0 12px 0;}
+  .bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12.5px;}
+  .bar-label{width:90px;flex-shrink:0;color:var(--ink-soft);}
+  .bar-track{flex:1;background:var(--line-soft);border-radius:20px;height:8px;overflow:hidden;}
+  .bar-fill{height:100%;background:var(--moss);border-radius:20px;}
+  .bar-val{width:24px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:11.5px;}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:var(--radius);font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s ease;z-index:100;}
+  .toast.show{opacity:1;}
+  .loading-note{font-size:13px;color:var(--ink-soft);padding:20px;}
+  /* Auth screen */
+  .auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--paper);position:relative;overflow:hidden;}
+  .auth-bg-blob-wrap{position:absolute;pointer-events:none;}
+  .auth-bg-blob-wrap.w1{top:-120px;left:-100px;animation:float1 22s ease-in-out infinite;}
+  .auth-bg-blob-wrap.w2{bottom:-140px;right:-80px;animation:float2 26s ease-in-out infinite;}
+  .auth-bg-blob-wrap.w3{top:40%;right:10%;animation:float3 19s ease-in-out infinite;}
+  .auth-bg-blob{border-radius:50%;filter:blur(60px);opacity:0.35;will-change:transform;transition:transform 0.3s ease-out;}
+  .auth-bg-blob.b1{width:420px;height:420px;background:var(--moss);}
+  .auth-bg-blob.b2{width:360px;height:360px;background:var(--clay);}
+  .auth-bg-blob.b3{width:300px;height:300px;background:var(--gold);}
+  @keyframes float1{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(40px,60px) scale(1.08);}}
+  @keyframes float2{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(-50px,-30px) scale(1.1);}}
+  @keyframes float3{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(-30px,40px) scale(0.94);}}
+  .auth-card{position:relative;z-index:1;}
+  .auth-card{background:var(--paper-raised);border:1px solid var(--line);border-radius:6px;padding:36px;width:380px;}
+  .auth-brand{font-family:'Fraunces',serif;font-size:26px;font-weight:600;margin-bottom:4px;}
+  .auth-sub{font-size:13px;color:var(--ink-soft);margin-bottom:22px;}
+  .auth-tabs{display:flex;gap:2px;margin-bottom:20px;border-bottom:1px solid var(--line);}
+  .auth-tab{flex:1;text-align:center;padding:9px;font-size:13px;font-weight:500;cursor:pointer;color:var(--ink-soft);border-bottom:2px solid transparent;}
+  .auth-tab.active{color:var(--moss-dark);border-bottom-color:var(--moss);}
+  .auth-error{background:#F2DCC9;color:var(--clay);font-size:12.5px;padding:8px 12px;border-radius:var(--radius);margin-bottom:14px;}
+  .config-warning{background:#F2DCC9;border:1px solid var(--clay);border-radius:var(--radius);padding:16px 18px;max-width:520px;margin:40px auto;font-size:13.5px;line-height:1.6;}
+  .config-warning code{background:rgba(0,0,0,0.06);padding:1px 5px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:12px;}
+  @media (max-width:720px){
+    .app{flex-direction:column;} .sidebar{width:100%;flex-direction:row;overflow-x:auto;padding:10px;}
+    .brand{display:none;} .sidebar-foot{display:none;} .who-am-i{display:none;}
+    .nav-item{border-left:none;border-bottom:3px solid transparent;white-space:nowrap;}
+    .nav-item.active{border-bottom-color:var(--gold);}
+    .main{padding:20px;} .field-row{flex-direction:column;gap:0;} .report-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="loading-note" style="padding:40px;">Loading…</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   CONFIGURE THIS BEFORE USE
+   1. Create a free project at https://supabase.com
+   2. In the SQL Editor, run the schema.sql file provided alongside this app
+   3. In Project Settings -> API, copy your Project URL and anon public key
+      and paste them below.
+   ============================================================ */
+const SUPABASE_URL = 'https://rfjujtbhnbxinqxzkbcb.supabase.co';
+   const SUPABASE_ANON_KEY = 'sb_publishable_BExu3ZhMtoColONjG_jlow_nIVQQyG2';
+
+const CONFIGURED = !SUPABASE_URL.startsWith('YOUR_') && !SUPABASE_ANON_KEY.startsWith('YOUR_');
+let supa = null;
+if(CONFIGURED){
+  supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+
+// ---------- Global state ----------
+let DEMO_MODE = false;   // true when viewing the read-only public demo (no real backend calls)
+let SESSION = null;      // supabase auth session
+let STAFF = null;        // staff row for the logged-in user (has org_id, role)
+let DATA = { clients:[], notes:[], followups:[], referrals:[], auditLog:[], orgStaff:[], documents:[], caseSummaries:[] };
+let DOC_UPLOADING = false;
+let AI_SUMMARY_LOADING = false;
+let VIEW = 'dashboard';
+let ACTIVE_CLIENT = null;
+let CLIENT_TAB = 'notes';
+let SHOW_CLIENT_FORM = false;
+let CLIENT_SEARCH = '';
+let CLIENT_STATUS_FILTER = 'all';
+let AUTH_MODE = 'login'; // login | signup
+let AUTH_ERROR = '';
+let LAST_INVITE_CODE = null;
+let SHOW_NOTIF_PANEL = false;
+
+const NAV_ITEMS = [
+  {id:'dashboard', label:'Dashboard', num:'01'},
+  {id:'clients', label:'Clients', num:'02'},
+  {id:'followups', label:'Follow-ups', num:'03'},
+  {id:'referrals', label:'Referrals', num:'04'},
+  {id:'reports', label:'Reports', num:'05'},
+  {id:'audit', label:'Audit Log', num:'06', supervisorOnly:true},
+];
+
+function fmtDate(iso){ if(!iso) return '—'; const d=new Date(iso+'T00:00:00'); return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function daysUntil(iso){ const d=new Date(iso+'T00:00:00'); const t=new Date(todayISO()+'T00:00:00'); return Math.round((d-t)/86400000); }
+function toast(msg){ const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),2400); }
+function esc(s){ return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ---------- Data access (Supabase) ----------
+async function loadAll(){
+  const [{data:clients}, {data:notes}, {data:followups}, {data:referrals}, {data:auditLog}, {data:orgStaff}, {data:documents}, {data:caseSummaries}] = await Promise.all([
+    supa.from('clients').select('*').order('created_at',{ascending:false}),
+    supa.from('case_notes').select('*').order('note_date',{ascending:false}),
+    supa.from('followups').select('*').order('due_date',{ascending:true}),
+    supa.from('referrals').select('*').order('referral_date',{ascending:false}),
+    supa.from('audit_log').select('*').order('created_at',{ascending:false}).limit(200),
+    supa.from('staff').select('id,name,role'),
+    supa.from('documents').select('*').order('created_at',{ascending:false}),
+    supa.from('case_summaries').select('*').order('generated_at',{ascending:false}),
+  ]);
+  DATA.clients = clients || [];
+  DATA.notes = notes || [];
+  DATA.followups = followups || [];
+  DATA.referrals = referrals || [];
+  DATA.auditLog = auditLog || [];
+  DATA.orgStaff = orgStaff || [];
+  DATA.documents = documents || [];
+  DATA.caseSummaries = caseSummaries || [];
+}
+
+async function logAudit(actionText, targetTable, targetId){
+  if(!STAFF) return;
+  try{
+    await supa.from('audit_log').insert({ org_id: STAFF.org_id, actor_id: STAFF.id, action: actionText, target_table: targetTable || null, target_id: targetId || null });
+  }catch(e){ console.error('audit log error', e); }
+}
+
+// ---------- Demo mode (view-only, sample data, no real backend calls) ----------
+function demoBlocked(){
+  if(DEMO_MODE){ toast('This is a view-only demo — sign up to try it with your own data.'); return true; }
+  return false;
+}
+
+function buildDemoData(){
+  const staffA = 'demo-staff-alex';
+  const staffB = 'demo-staff-marta';
+  const today = new Date();
+  const iso = (offsetDays)=>{ const d = new Date(today); d.setDate(d.getDate()+offsetDays); return d.toISOString().slice(0,10); };
+
+  DATA.orgStaff = [
+    { id: staffA, name: 'Alex Bekele', role: 'supervisor' },
+    { id: staffB, name: 'Marta Solomon', role: 'caseworker' },
+  ];
+
+  DATA.clients = [
+    { id:'demo-c1', org_id:'demo-org', case_id:'CASE-1001', name:'Amara Tesfaye', phone:'0911 223 344', dob:'1990-04-12', gender:'female', id_number:null, address:'Bole, Addis Ababa', marital_status:'single', household_size:2, occupation:'Tailor', emergency_contact_name:'Selam Tesfaye', emergency_contact_relationship:'Sister', emergency_contact_phone:'0911 998 877', intake_date: iso(-120), status:'active', created_by: staffA, closed_at:null },
+    { id:'demo-c2', org_id:'demo-org', case_id:'CASE-1002', name:'Dawit Mekonnen', phone:'0922 334 455', dob:'1985-09-02', gender:'male', id_number:null, address:'Kirkos, Addis Ababa', marital_status:'married', household_size:4, occupation:'Driver', emergency_contact_name:'Hana Mekonnen', emergency_contact_relationship:'Spouse', emergency_contact_phone:'0922 111 222', intake_date: iso(-88), status:'active', created_by: staffB, closed_at:null },
+    { id:'demo-c3', org_id:'demo-org', case_id:'CASE-1003', name:'Selamawit Girma', phone:'0933 445 566', dob:'2001-01-20', gender:'female', id_number:null, address:'Yeka, Addis Ababa', marital_status:'single', household_size:1, occupation:'Student', emergency_contact_name:'Girma Wolde', emergency_contact_relationship:'Father', emergency_contact_phone:'0933 777 888', intake_date: iso(-40), status:'onhold', created_by: staffA, closed_at:null },
+    { id:'demo-c4', org_id:'demo-org', case_id:'CASE-0994', name:'Yohannes Alemu', phone:'0944 556 677', dob:'1978-11-30', gender:'male', id_number:null, address:'Gulele, Addis Ababa', marital_status:'married', household_size:5, occupation:'Merchant', emergency_contact_name:'Meron Alemu', emergency_contact_relationship:'Spouse', emergency_contact_phone:'0944 222 333', intake_date: iso(-210), status:'closed', created_by: staffB, closed_at: new Date(iso(-15)+'T00:00:00').toISOString() },
+    { id:'demo-c5', org_id:'demo-org', case_id:'CASE-1004', name:'Hiwot Assefa', phone:'0955 667 788', dob:'1995-06-18', gender:'female', id_number:null, address:'Arada, Addis Ababa', marital_status:'divorced', household_size:3, occupation:'Unemployed', emergency_contact_name:'Betelhem Assefa', emergency_contact_relationship:'Sister', emergency_contact_phone:'0955 333 444', intake_date: iso(-10), status:'active', created_by: staffA, closed_at:null },
+  ];
+
+  DATA.notes = [
+    { id:'demo-n1', client_id:'demo-c1', author_id:staffA, note_date: iso(-3), text:'Follow-up home visit. Client reports steady progress with the small-business grant application. Discussed next steps for the vendor permit.' },
+    { id:'demo-n2', client_id:'demo-c2', author_id:staffB, note_date: iso(-6), text:'Initial intake completed. Family is currently facing housing instability; prioritizing emergency shelter referral this week.' },
+    { id:'demo-n3', client_id:'demo-c5', author_id:staffA, note_date: iso(-2), text:'Intake session held. Client is interested in vocational training and childcare support. Safety check completed, no immediate concerns.' },
+    { id:'demo-n4', client_id:'demo-c3', author_id:staffA, note_date: iso(-20), text:'Case placed on hold at client\'s request while she completes her exam period. Will re-engage in three weeks.' },
+    { id:'demo-n5', client_id:'demo-c4', author_id:staffB, note_date: iso(-16), text:'Final review before closing. All service goals met; client is stable and no longer requires active case management.' },
+  ];
+
+  DATA.followups = [
+    { id:'demo-f1', client_id:'demo-c1', due_date: iso(2), purpose:'Check on vendor permit status', status:'open', assigned_to: staffA },
+    { id:'demo-f2', client_id:'demo-c2', due_date: iso(-1), purpose:'Confirm emergency shelter intake', status:'open', assigned_to: staffB },
+    { id:'demo-f3', client_id:'demo-c5', due_date: iso(5), purpose:'Vocational training enrollment check-in', status:'open', assigned_to: staffA },
+    { id:'demo-f4', client_id:'demo-c3', due_date: iso(9), purpose:'Re-engagement call after exam period', status:'open', assigned_to: staffA },
+    { id:'demo-f5', client_id:'demo-c4', due_date: iso(-16), purpose:'Final case review', status:'done', assigned_to: staffB },
+  ];
+
+  DATA.referrals = [
+    { id:'demo-r1', client_id:'demo-c1', service_type:'Business Grant Program', organization:'Local Enterprise Fund', referral_date: iso(-95), outcome:'completed' },
+    { id:'demo-r2', client_id:'demo-c2', service_type:'Emergency Housing', organization:'City Shelter Network', referral_date: iso(-6), outcome:'pending' },
+    { id:'demo-r3', client_id:'demo-c5', service_type:'Vocational Training', organization:'Skills Forward Center', referral_date: iso(-2), outcome:'pending' },
+    { id:'demo-r4', client_id:'demo-c5', service_type:'Childcare Support', organization:'Little Sprouts Daycare', referral_date: iso(-2), outcome:'pending' },
+    { id:'demo-r5', client_id:'demo-c4', service_type:'Legal Aid', organization:'Community Legal Clinic', referral_date: iso(-150), outcome:'completed' },
+    { id:'demo-r6', client_id:'demo-c3', service_type:'Mental Health Counseling', organization:'Wellbeing Counseling Services', referral_date: iso(-38), outcome:'completed' },
+    { id:'demo-r7', client_id:'demo-c2', service_type:'Food Assistance', organization:'Community Food Bank', referral_date: iso(-6), outcome:'completed' },
+    { id:'demo-r8', client_id:'demo-c1', service_type:'Legal Aid', organization:'Community Legal Clinic', referral_date: iso(-60), outcome:'declined' },
+  ];
+
+  DATA.documents = [];
+  DATA.caseSummaries = [];
+  DATA.auditLog = [
+    { id:'demo-a1', org_id:'demo-org', actor_id: staffA, action:'Registered client CASE-1004 · Hiwot Assefa', target_table:'clients', target_id:'demo-c5', created_at: new Date().toISOString() },
+    { id:'demo-a2', org_id:'demo-org', actor_id: staffB, action:'Added referral (Food Assistance → Community Food Bank) for CASE-1002 · Dawit Mekonnen', target_table:'referrals', target_id:'demo-c2', created_at: new Date().toISOString() },
+  ];
+}
+
+function enterDemoMode(){
+  DEMO_MODE = true;
+  STAFF = { id:'demo-staff-alex', org_id:'demo-org', name:'Alex Bekele', role:'supervisor' };
+  SESSION = { demo:true };
+  buildDemoData();
+  VIEW = 'dashboard';
+  ACTIVE_CLIENT = null;
+  renderRoot();
+}
+
+function exitDemoMode(){
+  DEMO_MODE = false;
+  STAFF = null;
+  SESSION = null;
+  DATA = { clients:[], notes:[], followups:[], referrals:[], auditLog:[], orgStaff:[], documents:[], caseSummaries:[] };
+  VIEW = 'dashboard';
+  AUTH_MODE = 'login';
+  renderRoot();
+}
+
+// ---------- Auth ----------
+async function checkSession(){
+  const { data:{ session } } = await supa.auth.getSession();
+  SESSION = session;
+  if(session){
+    const { data:staffRow } = await supa.from('staff').select('*').eq('auth_user_id', session.user.id).maybeSingle();
+    STAFF = staffRow;
+  }
+}
+
+const CONTACT_MESSAGE = "This is a portfolio build, so sign-in isn't connected here. Want the fully working version set up for your organization? DM Bereket Hailu on LinkedIn and I'll get you set up.";
+
+async function handleLogin(email, password){
+  AUTH_ERROR = CONTACT_MESSAGE;
+  renderRoot();
+}
+
+async function handleForgotPassword(email){
+  AUTH_ERROR = CONTACT_MESSAGE;
+  renderRoot();
+}
+
+async function handleResetPassword(newPassword, confirmPassword){
+  AUTH_ERROR = CONTACT_MESSAGE;
+  renderRoot();
+}
+
+async function handleSignup(orgName, name, email, password){
+  AUTH_ERROR = CONTACT_MESSAGE;
+  renderRoot();
+}
+
+async function handleJoin(code, name, email, password){
+  AUTH_ERROR = CONTACT_MESSAGE;
+  renderRoot();
+}
+
+async function handleSignOut(){
+  if(DEMO_MODE){ exitDemoMode(); return; }
+  await supa.auth.signOut();
+  SESSION = null; STAFF = null; VIEW='dashboard';
+  renderRoot();
+}
+
+async function generateInvite(){
+  if(demoBlocked()) return;
+  const code = Array.from({length:8}, ()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
+  const { error } = await supa.from('invites').insert({ org_id: STAFF.org_id, code, role: 'caseworker', created_by: STAFF.id });
+  if(error){ toast('Could not create invite: ' + error.message); return; }
+  LAST_INVITE_CODE = code;
+  VIEW = 'dashboard';
+  render();
+}
+
+// ---------- Root render ----------
+function renderRoot(){
+  const root = document.getElementById('root');
+  if(!CONFIGURED){
+    root.innerHTML = `
+      <div class="config-warning">
+        <b>Setup needed.</b> This app isn't connected to a database yet.
+        Open this file in a text editor and set <code>SUPABASE_URL</code> and
+        <code>SUPABASE_ANON_KEY</code> near the top of the script to your own
+        Supabase project's values, after running <code>schema.sql</code> in
+        that project's SQL Editor. See the setup guide for step-by-step instructions.
+      </div>`;
+    return;
+  }
+  if(!SESSION || !STAFF){
+    root.innerHTML = renderAuth();
+    attachAuthHandlers();
+    return;
+  }
+  root.innerHTML = `
+    <div class="app">
+      <div class="sidebar">
+        <div class="brand"><div class="brand-mark">Casework</div><div class="brand-sub">Client Case Tracker</div></div>
+        <div id="nav"></div>
+        <div class="who-am-i">
+          <b>${esc(STAFF.name)}</b>${esc(STAFF.role)}
+          ${STAFF.role==='supervisor' && !DEMO_MODE ? `<div class="signout-link" id="btn-invite" style="display:block;margin-top:4px;">+ Invite teammate</div>` : ''}
+          <div class="signout-link" id="btn-signout">${DEMO_MODE ? 'Exit demo' : 'Sign out'}</div>
+        </div>
+        <div class="sidebar-foot">${DEMO_MODE ? '⚠ Demo mode — sample data, changes are not saved' : 'Connected — shared with your organization'}</div>
+      </div>
+      <div class="main" id="main"></div>
+    </div>`;
+  render();
+}
+
+function renderAuth(){
+  if(AUTH_MODE==='reset'){
+    return `
+      <div class="auth-wrap" id="auth-wrap">
+        <div class="auth-bg-blob-wrap w1"><div class="auth-bg-blob b1"></div></div>
+        <div class="auth-bg-blob-wrap w2"><div class="auth-bg-blob b2"></div></div>
+        <div class="auth-bg-blob-wrap w3"><div class="auth-bg-blob b3"></div></div>
+        <div class="auth-card">
+          <div class="auth-brand">Casework</div>
+          <div class="auth-sub">Choose a new password for your account.</div>
+          ${AUTH_ERROR ? `<div class="auth-error">${esc(AUTH_ERROR)}</div>` : ''}
+          <form id="form-reset">
+            <div class="field"><label>New password</label><input required type="password" name="password" minlength="6"></div>
+            <div class="field"><label>Confirm new password</label><input required type="password" name="confirmPassword" minlength="6"></div>
+            <button class="btn" type="submit" style="width:100%;">Set new password</button>
+          </form>
+        </div>
+      </div>`;
+  }
+  if(AUTH_MODE==='forgot'){
+    return `
+      <div class="auth-wrap" id="auth-wrap">
+        <div class="auth-bg-blob-wrap w1"><div class="auth-bg-blob b1"></div></div>
+        <div class="auth-bg-blob-wrap w2"><div class="auth-bg-blob b2"></div></div>
+        <div class="auth-bg-blob-wrap w3"><div class="auth-bg-blob b3"></div></div>
+        <div class="auth-card">
+          <div class="auth-brand">Casework</div>
+          <div class="auth-sub">Enter your email and we'll send a link to reset your password.</div>
+          ${AUTH_ERROR ? `<div class="auth-error">${esc(AUTH_ERROR)}</div>` : ''}
+          <form id="form-forgot">
+            <div class="field"><label>Email</label><input required type="email" name="email"></div>
+            <button class="btn" type="submit" style="width:100%;">Send reset link</button>
+          </form>
+          <div class="auth-switch"><a data-auth-tab="login">Back to log in</a></div>
+        </div>
+      </div>`;
+  }
+  return `
+    <div class="auth-wrap" id="auth-wrap">
+        <div class="auth-bg-blob-wrap w1"><div class="auth-bg-blob b1"></div></div>
+        <div class="auth-bg-blob-wrap w2"><div class="auth-bg-blob b2"></div></div>
+        <div class="auth-bg-blob-wrap w3"><div class="auth-bg-blob b3"></div></div>
+      <div class="auth-card">
+        <div class="auth-brand">Casework</div>
+        <div class="auth-sub">Sign in to your organization's case records.</div>
+        <div style="margin-bottom:16px;">
+          <button type="button" class="btn btn-ghost" id="btn-view-demo" style="width:100%;">👁 View live demo (sample data, no sign-up)</button>
+        </div>
+        <div class="auth-tabs">
+          <div class="auth-tab ${AUTH_MODE==='login'?'active':''}" data-auth-tab="login">Log in</div>
+          <div class="auth-tab ${AUTH_MODE==='signup'?'active':''}" data-auth-tab="signup">Create organization</div>
+          <div class="auth-tab ${AUTH_MODE==='join'?'active':''}" data-auth-tab="join">Join with invite code</div>
+        </div>
+        ${AUTH_ERROR ? `<div class="auth-error">${esc(AUTH_ERROR)}</div>` : ''}
+        ${AUTH_MODE==='login' ? `
+          <form id="form-login">
+            <div class="field"><label>Email</label><input required type="email" name="email"></div>
+            <div class="field"><label>Password</label><input required type="password" name="password"></div>
+            <button class="btn" type="submit" style="width:100%;">Log in</button>
+          </form>
+          <div class="auth-switch"><a data-auth-tab="forgot">Forgot your password?</a></div>
+        ` : AUTH_MODE==='join' ? `
+          <form id="form-join">
+            <div class="field"><label>Invite code</label><input required type="text" name="code" placeholder="Paste the code your supervisor sent you" style="font-family:'IBM Plex Mono',monospace;"></div>
+            <div class="field"><label>Your name</label><input required type="text" name="name"></div>
+            <div class="field"><label>Email</label><input required type="email" name="email"></div>
+            <div class="field"><label>Password</label><input required type="password" name="password" minlength="6"></div>
+            <button class="btn" type="submit" style="width:100%;">Join organization</button>
+          </form>
+        ` : `
+          <form id="form-signup">
+            <div class="field"><label>Organization name</label><input required type="text" name="orgName" placeholder="e.g. Hope Community Services"></div>
+            <div class="field"><label>Your name</label><input required type="text" name="name"></div>
+            <div class="field"><label>Email</label><input required type="email" name="email"></div>
+            <div class="field"><label>Password</label><input required type="password" name="password" minlength="6"></div>
+            <button class="btn" type="submit" style="width:100%;">Create organization & account</button>
+          </form>
+          <div style="font-size:11.5px;color:var(--ink-soft);margin-top:12px;">
+            This creates a new organization with you as the first supervisor.
+            Once you're in, use <b>Invite teammate</b> in the sidebar to generate
+            a code for the rest of your team — they'll use the "Join with invite
+            code" tab above.
+          </div>
+        `}
+      </div>
+    </div>`;
+}
+
+function attachAuthHandlers(){
+  const authWrap = document.getElementById('auth-wrap');
+  if(authWrap){
+    authWrap.addEventListener('mousemove', (e)=>{
+      const { innerWidth:w, innerHeight:h } = window;
+      const xPct = (e.clientX / w) - 0.5;
+      const yPct = (e.clientY / h) - 0.5;
+      const blobs = authWrap.querySelectorAll('.auth-bg-blob');
+      const strengths = [26, 34, 20];
+      blobs.forEach((blob, i)=>{
+        const s = strengths[i] || 24;
+        blob.style.transform = `translate(${xPct*s}px, ${yPct*s}px)`;
+      });
+    });
+  }
+  document.querySelectorAll('[data-auth-tab]').forEach(el=>{
+    el.addEventListener('click', ()=>{ AUTH_MODE = el.getAttribute('data-auth-tab'); AUTH_ERROR=''; renderRoot(); });
+  });
+  const btnViewDemo = document.getElementById('btn-view-demo');
+  if(btnViewDemo) btnViewDemo.addEventListener('click', enterDemoMode);
+  const formLogin = document.getElementById('form-login');
+  if(formLogin) formLogin.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const fd = new FormData(formLogin);
+    await handleLogin(fd.get('email'), fd.get('password'));
+  });
+  const formSignup = document.getElementById('form-signup');
+  if(formSignup) formSignup.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const fd = new FormData(formSignup);
+    await handleSignup(fd.get('orgName'), fd.get('name'), fd.get('email'), fd.get('password'));
+  });
+  const formJoin = document.getElementById('form-join');
+  if(formJoin) formJoin.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const fd = new FormData(formJoin);
+    await handleJoin(fd.get('code').trim(), fd.get('name'), fd.get('email'), fd.get('password'));
+  });
+  const formForgot = document.getElementById('form-forgot');
+  if(formForgot) formForgot.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const fd = new FormData(formForgot);
+    await handleForgotPassword(fd.get('email'));
+  });
+  const formReset = document.getElementById('form-reset');
+  if(formReset) formReset.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const fd = new FormData(formReset);
+    await handleResetPassword(fd.get('password'), fd.get('confirmPassword'));
+  });
+}
+
+// ---------- Derived data ----------
+function clientById(id){ return DATA.clients.find(c=>c.id===id); }
+function notesFor(id){ return DATA.notes.filter(n=>n.client_id===id).sort((a,b)=>b.note_date.localeCompare(a.note_date)); }
+function followupsFor(id){ return DATA.followups.filter(f=>f.client_id===id).sort((a,b)=>a.due_date.localeCompare(b.due_date)); }
+function referralsFor(id){ return DATA.referrals.filter(r=>r.client_id===id).sort((a,b)=>b.referral_date.localeCompare(a.referral_date)); }
+function allOpenFollowups(){ return DATA.followups.filter(f=>f.status!=='done').sort((a,b)=>a.due_date.localeCompare(b.due_date)); }
+function alertFollowups(){ return allOpenFollowups().filter(f=>daysUntil(f.due_date)<=3); }
+function documentsFor(id){ return DATA.documents.filter(d=>d.client_id===id).sort((a,b)=>b.created_at.localeCompare(a.created_at)); }
+function summaryFor(id){ return DATA.caseSummaries.find(s=>s.client_id===id) || null; }
+function summariesFor(id){ return DATA.caseSummaries.filter(s=>s.client_id===id); }
+function fmtFileSize(bytes){ if(!bytes) return '—'; const kb=bytes/1024; if(kb<1024) return kb.toFixed(0)+' KB'; return (kb/1024).toFixed(1)+' MB'; }
+function fileIcon(type){
+  if(!type) return '📄';
+  if(type.includes('pdf')) return '📕';
+  if(type.includes('image')) return '🖼️';
+  if(type.includes('word') || type.includes('document')) return '📝';
+  return '📄';
+}
+function gcalLink(f, clientName, caseId){
+  const start = f.due_date.replace(/-/g,'');
+  const endDate = new Date(f.due_date+'T00:00:00');
+  endDate.setDate(endDate.getDate()+1);
+  const end = endDate.toISOString().slice(0,10).replace(/-/g,'');
+  const title = encodeURIComponent(`Follow-up: ${clientName || 'Client'}`);
+  const details = encodeURIComponent(`${f.purpose}${caseId ? ' — ' + caseId : ''}`);
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${details}`;
+}
+
+// ---------- Views (nav + pages) ----------
+function renderNav(){
+  const nav = document.getElementById('nav');
+  const alerts = alertFollowups();
+  nav.innerHTML = `
+    <div class="notif-wrap">
+      <button class="notif-bell-btn" id="btn-notif-bell">
+        🔔 Alerts
+        ${alerts.length ? `<span class="notif-badge">${alerts.length}</span>` : ''}
+      </button>
+      ${SHOW_NOTIF_PANEL ? `
+        <div class="notif-panel">
+          <div class="notif-panel-head">Overdue &amp; upcoming follow-ups<span id="btn-notif-close">Close</span></div>
+          ${alerts.length===0 ? `<div class="notif-empty">Nothing needs attention right now.</div>` : alerts.map(f=>{
+            const c = clientById(f.client_id);
+            const d = daysUntil(f.due_date);
+            const overdue = d<0;
+            const label = overdue ? `Overdue by ${Math.abs(d)}d` : (d===0 ? 'Due today' : `Due in ${d}d`);
+            return `<div class="notif-item" data-notif-followup="${f.client_id}">
+              <div class="notif-item-title ${overdue?'notif-item-overdue':''}">${label} — ${esc(c?c.name:'Unknown client')}</div>
+              <div class="notif-item-sub">${esc(c?c.case_id:'')} · ${esc(f.purpose)}</div>
+            </div>`;
+          }).join('')}
+        </div>` : ''}
+    </div>` + NAV_ITEMS.filter(item => !item.supervisorOnly || STAFF.role==='supervisor').map(item => `
+    <div class="nav-item ${VIEW===item.id || (VIEW==='client-detail' && item.id==='clients') ? 'active':''}" data-nav="${item.id}">
+      <span class="tab-num">${item.num}</span>${item.label}
+    </div>`).join('');
+  const bellBtn = document.getElementById('btn-notif-bell');
+  if(bellBtn) bellBtn.addEventListener('click', ()=>{ SHOW_NOTIF_PANEL = !SHOW_NOTIF_PANEL; render(); });
+  const closeBtn = document.getElementById('btn-notif-close');
+  if(closeBtn) closeBtn.addEventListener('click', (e)=>{ e.stopPropagation(); SHOW_NOTIF_PANEL = false; render(); });
+  document.querySelectorAll('[data-notif-followup]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      ACTIVE_CLIENT = el.getAttribute('data-notif-followup');
+      CLIENT_TAB = 'followups';
+      VIEW = 'client-detail';
+      SHOW_NOTIF_PANEL = false;
+      render();
+    });
+  });
+  nav.querySelectorAll('[data-nav]').forEach(el=>{
+    el.addEventListener('click', ()=>{ VIEW = el.getAttribute('data-nav'); ACTIVE_CLIENT=null; SHOW_CLIENT_FORM=false; SHOW_NOTIF_PANEL=false; render(); });
+  });
+  const signout = document.getElementById('btn-signout');
+  if(signout) signout.addEventListener('click', handleSignOut);
+  const inviteBtn = document.getElementById('btn-invite');
+  if(inviteBtn) inviteBtn.addEventListener('click', generateInvite);
+}
+
+function render(){
+  renderNav();
+  const main = document.getElementById('main');
+  if(VIEW==='dashboard') main.innerHTML = viewDashboard();
+  else if(VIEW==='clients') main.innerHTML = viewClients();
+  else if(VIEW==='client-detail') main.innerHTML = viewClientDetail();
+  else if(VIEW==='followups') main.innerHTML = viewFollowups();
+  else if(VIEW==='referrals') main.innerHTML = viewReferrals();
+  else if(VIEW==='reports') main.innerHTML = viewReports();
+  else if(VIEW==='audit') main.innerHTML = viewAudit();
+  attachHandlers();
+}
+
+function emptyState(msg){ return `<div class="empty-state">${esc(msg)}</div>`; }
+function statusPill(status){ const label = status==='onhold' ? 'On hold' : (status.charAt(0).toUpperCase()+status.slice(1)); return `<span class="status-pill status-${status}">${label}</span>`; }
+
+function viewDashboard(){
+  const active = DATA.clients.filter(c=>c.status==='active').length;
+  const openF = allOpenFollowups();
+  const dueSoon = openF.filter(f=>daysUntil(f.due_date)<=7);
+  const recentNotes = [...DATA.notes].sort((a,b)=>b.note_date.localeCompare(a.note_date)).slice(0,5);
+  return `
+    <div class="page-head"><div class="eyebrow">Overview</div><h1>Dashboard</h1><div class="page-sub">A snapshot of active caseloads and what needs attention.</div></div>
+    ${LAST_INVITE_CODE ? `
+    <div class="form-card" style="max-width:100%;border-color:var(--moss);">
+      <div class="section-title" style="margin-top:0;">Invite code ready</div>
+      <div style="font-size:13px;color:var(--ink-soft);margin-bottom:10px;">
+        Share this code with your teammate. They'll enter it on the "Join with invite code" tab
+        when they open this app. It can only be used once.
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:600;letter-spacing:0.08em;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:10px 16px;">${esc(LAST_INVITE_CODE)}</div>
+        <button class="btn btn-small btn-ghost" id="btn-dismiss-invite">Dismiss</button>
+      </div>
+    </div>` : ''}
+    <div class="stat-row">
+      <div class="stat-card"><div class="stat-num">${DATA.clients.length}</div><div class="stat-label">Total clients</div></div>
+      <div class="stat-card"><div class="stat-num">${active}</div><div class="stat-label">Active cases</div></div>
+      <div class="stat-card ${dueSoon.length?'alert':''}"><div class="stat-num">${dueSoon.length}</div><div class="stat-label">Follow-ups due within 7 days</div></div>
+      <div class="stat-card"><div class="stat-num">${DATA.referrals.length}</div><div class="stat-label">Referrals made</div></div>
+    </div>
+    <div class="section-title">Upcoming follow-ups</div>
+    ${openF.length===0 ? emptyState('No follow-ups scheduled yet.') : openF.slice(0,6).map(f=>followupRow(f,true)).join('')}
+    <div class="section-title">Recent case notes</div>
+    ${recentNotes.length===0 ? emptyState('No case notes recorded yet.') : recentNotes.map(n=>{
+      const c = clientById(n.client_id);
+      return `<div class="note-item"><div class="item-row"><div>
+        <span class="case-id">${esc(c?c.case_id:'—')} · ${esc(c?c.name:'Unknown client')}</span>
+        <div class="note-date">${fmtDate(n.note_date)}</div><div class="note-text">${esc(n.text)}</div>
+      </div></div></div>`;
+    }).join('')}`;
+}
+
+function viewClients(){
+  const q = CLIENT_SEARCH.trim().toLowerCase();
+  const filtered = DATA.clients.filter(c=>{
+    if(CLIENT_STATUS_FILTER!=='all' && c.status!==CLIENT_STATUS_FILTER) return false;
+    if(!q) return true;
+    return (c.name||'').toLowerCase().includes(q)
+      || (c.case_id||'').toLowerCase().includes(q)
+      || (c.phone||'').toLowerCase().includes(q)
+      || (c.id_number||'').toLowerCase().includes(q);
+  });
+  const cards = DATA.clients.length===0 ? emptyState('No clients registered yet. Add your first client to get started.') :
+    filtered.length===0 ? emptyState('No clients match your search.') :
+    `<div class="client-grid">` + filtered.map(c=>`
+      <div class="client-card status-${c.status}" data-open-client="${c.id}">
+        <div class="case-id">${esc(c.case_id)}</div>
+        <div class="client-name">${esc(c.name)}</div>
+        <div class="client-meta">${c.phone ? esc(c.phone)+'<br>' : ''}Intake ${fmtDate(c.intake_date)}</div>
+        ${statusPill(c.status)}
+      </div>`).join('') + `</div>`;
+  return `
+    <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;">
+      <div><div class="eyebrow">Registry</div><h1>Clients</h1><div class="page-sub">All registered clients and their case status.</div></div>
+      <button class="btn" id="btn-new-client">+ Register client</button>
+    </div>
+    ${SHOW_CLIENT_FORM ? clientForm() : ''}
+    <div class="search-bar">
+      <input type="text" id="client-search" placeholder="Search by name, case ID, phone, or ID number…" value="${esc(CLIENT_SEARCH)}">
+      <select id="client-status-filter">
+        <option value="all" ${CLIENT_STATUS_FILTER==='all'?'selected':''}>All statuses</option>
+        <option value="active" ${CLIENT_STATUS_FILTER==='active'?'selected':''}>Active</option>
+        <option value="onhold" ${CLIENT_STATUS_FILTER==='onhold'?'selected':''}>On hold</option>
+        <option value="closed" ${CLIENT_STATUS_FILTER==='closed'?'selected':''}>Closed</option>
+      </select>
+    </div>
+    <div class="page-sub" style="margin-bottom:14px;">${filtered.length} of ${DATA.clients.length} client${DATA.clients.length===1?'':'s'} shown</div>
+    ${cards}`;
+}
+
+function clientForm(){
+  return `
+    <div class="form-card">
+      <div class="section-title" style="margin-top:0;">New client</div>
+      <form id="form-client">
+        <div class="field"><label>Full name</label><input required name="name" type="text" placeholder="e.g. Amara Tesfaye"></div>
+        <div class="field-row">
+          <div class="field"><label>Phone</label><input name="phone" type="text" placeholder="09xx xxx xxx"></div>
+          <div class="field"><label>Date of birth</label><input name="dob" type="date"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Gender</label>
+            <select name="gender">
+              <option value="">Not specified</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="field"><label>National ID / registration no.</label><input name="idNumber" type="text" placeholder="Optional"></div>
+        </div>
+        <div class="field"><label>Address / location</label><input name="address" type="text" placeholder="Woreda, city"></div>
+        <div class="field-row">
+          <div class="field"><label>Marital status</label>
+            <select name="maritalStatus">
+              <option value="">Not specified</option>
+              <option value="single">Single</option>
+              <option value="married">Married</option>
+              <option value="widowed">Widowed</option>
+              <option value="divorced">Divorced</option>
+            </select>
+          </div>
+          <div class="field"><label>Household size</label><input name="householdSize" type="number" min="0" placeholder="Incl. dependents"></div>
+        </div>
+        <div class="field"><label>Occupation</label><input name="occupation" type="text" placeholder="e.g. Farmer, student, unemployed"></div>
+        <div class="section-title" style="font-size:14px;margin:18px 0 10px 0;">Emergency contact</div>
+        <div class="field-row">
+          <div class="field"><label>Contact name</label><input name="emergencyName" type="text"></div>
+          <div class="field"><label>Relationship</label><input name="emergencyRelationship" type="text" placeholder="e.g. Sister, neighbor"></div>
+        </div>
+        <div class="field"><label>Contact phone</label><input name="emergencyPhone" type="text" placeholder="09xx xxx xxx"></div>
+        <div class="field-row">
+          <div class="field"><label>Intake date</label><input name="intakeDate" type="date" value="${todayISO()}"></div>
+          <div class="field"><label>Status</label>
+            <select name="status"><option value="active">Active</option><option value="onhold">On hold</option><option value="closed">Closed</option></select>
+          </div>
+        </div>
+        <div class="field"><label>Notes on intake (optional)</label><textarea name="intakeNote" placeholder="Reason for referral, presenting need..."></textarea></div>
+        <div style="display:flex;gap:8px;margin-top:16px;">
+          <button type="submit" class="btn">Save client</button>
+          <button type="button" class="btn btn-ghost" id="btn-cancel-client">Cancel</button>
+        </div>
+      </form>
+    </div>`;
+}
+
+function viewClientDetail(){
+  const c = clientById(ACTIVE_CLIENT);
+  if(!c){ VIEW='clients'; return viewClients(); }
+  const notes = notesFor(c.id), fups = followupsFor(c.id), refs = referralsFor(c.id), docs = documentsFor(c.id);
+  let body = '';
+  if(CLIENT_TAB==='notes'){
+    body = `
+      <div class="form-card" style="max-width:100%;"><form id="form-note">
+        <div class="field"><label>New case note</label><textarea required name="text" placeholder="Record what happened in this session or update..."></textarea></div>
+        <button type="submit" class="btn btn-small">Add note</button>
+      </form></div>
+      ${notes.length===0 ? emptyState('No case notes yet.') : notes.map(n=>`
+        <div class="note-item"><div class="item-row"><div>
+          <div class="note-date">${fmtDate(n.note_date)}</div><div class="note-text">${esc(n.text)}</div>
+        </div><div class="row-actions"><button class="btn btn-danger btn-small" data-del-note="${n.id}">Delete</button></div></div></div>`).join('')}`;
+  } else if(CLIENT_TAB==='followups'){
+    body = `
+      <div class="form-card" style="max-width:100%;"><form id="form-followup">
+        <div class="field-row">
+          <div class="field"><label>Due date</label><input required name="dueDate" type="date" value="${todayISO()}"></div>
+          <div class="field"><label>Purpose</label><input required name="purpose" type="text" placeholder="e.g. Home visit, phone check-in"></div>
+        </div>
+        <button type="submit" class="btn btn-small">Schedule follow-up</button>
+      </form></div>
+      ${fups.length===0 ? emptyState('No follow-ups scheduled.') : fups.map(f=>followupRow(f,false)).join('')}`;
+  } else if(CLIENT_TAB==='referrals'){
+    body = `
+      <div class="form-card" style="max-width:100%;"><form id="form-referral">
+        <div class="field-row">
+          <div class="field"><label>Service type</label><input required name="serviceType" type="text" placeholder="e.g. Legal aid, medical, shelter"></div>
+          <div class="field"><label>Organization</label><input required name="organization" type="text" placeholder="Receiving organization"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Date</label><input name="date" type="date" value="${todayISO()}"></div>
+          <div class="field"><label>Outcome</label>
+            <select name="outcome"><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="declined">Declined</option><option value="completed">Completed</option></select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-small">Add referral</button>
+      </form></div>
+      ${refs.length===0 ? emptyState('No referrals recorded.') : refs.map(r=>`
+        <div class="referral-item"><div class="item-row"><div>
+          <span class="case-id">${esc(r.service_type)} → ${esc(r.organization)}</span>
+          <div class="item-date">${fmtDate(r.referral_date)} · ${r.outcome}</div>
+        </div><div class="row-actions"><button class="btn btn-danger btn-small" data-del-referral="${r.id}">Delete</button></div></div></div>`).join('')}`;
+  } else if(CLIENT_TAB==='documents'){
+    body = `
+      <div class="form-card" style="max-width:100%;">
+        <form id="form-document">
+          <div class="field"><label>Upload a file</label><input required name="file" type="file" id="document-file-input"></div>
+          <div class="field"><label>Description (optional)</label><input name="label" type="text" placeholder="e.g. Signed consent form, ID scan"></div>
+          <button type="submit" class="btn btn-small" id="btn-upload-document" ${DOC_UPLOADING?'disabled':''}>${DOC_UPLOADING?'Uploading…':'Upload document'}</button>
+        </form>
+      </div>
+      ${docs.length===0 ? emptyState('No documents uploaded yet.') : docs.map(d=>`
+        <div class="note-item"><div class="item-row"><div>
+          <span class="case-id">${fileIcon(d.file_type)} ${esc(d.label || d.file_name)}</span>
+          <div class="item-date">${new Date(d.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · ${fmtFileSize(d.file_size)}</div>
+        </div><div class="row-actions">
+          <button class="btn btn-ghost btn-small" data-view-document="${d.id}">View</button>
+          <button class="btn btn-danger btn-small" data-del-document="${d.id}">Delete</button>
+        </div></div></div>`).join('')}`;
+  } else if(CLIENT_TAB==='ai'){
+    const summary = summaryFor(c.id);
+    body = `
+      <div class="form-card" style="max-width:100%;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div style="font-size:12.5px;color:var(--ink-soft);max-width:520px;">
+            Generates a plain-language summary of this case from all notes, follow-ups, and referrals on file — useful for handoffs or quick catch-ups. Uses AI; always review before relying on it.
+          </div>
+          <button class="btn btn-small" id="btn-generate-summary" ${AI_SUMMARY_LOADING?'disabled':''}>${AI_SUMMARY_LOADING?'Generating…':(summary?'🔄 Regenerate summary':'✨ Generate summary')}</button>
+        </div>
+      </div>
+      ${AI_SUMMARY_LOADING ? `<div class="empty-state">Generating summary — this can take a few seconds…</div>` :
+        !summary ? emptyState('No AI summary generated yet for this case.') : `
+        <div class="note-item">
+          <div class="note-date">Generated ${new Date(summary.generated_at).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}${summary.generated_by ? ' by ' + esc(staffNameById(summary.generated_by)) : ''}</div>
+          <div class="note-text" style="white-space:pre-wrap;line-height:1.65;">${esc(summary.summary_text)}</div>
+        </div>`}`;
+  }
+  return `
+    <div class="back-link" id="back-to-clients">← Back to clients</div>
+    <div class="detail-head">
+      <div>
+        <span class="case-id">${esc(c.case_id)}</span>
+        <div class="detail-name">${esc(c.name)}</div>
+        <div class="detail-meta-row">
+          <div class="detail-meta-item"><b>Status:</b> ${statusPill(c.status)}</div>
+          <div class="detail-meta-item"><b>Intake:</b> ${fmtDate(c.intake_date)}</div>
+          ${c.phone ? `<div class="detail-meta-item"><b>Phone:</b> ${esc(c.phone)}</div>` : ''}
+          ${c.address ? `<div class="detail-meta-item"><b>Location:</b> ${esc(c.address)}</div>` : ''}
+          ${c.gender ? `<div class="detail-meta-item"><b>Gender:</b> ${esc(c.gender)}</div>` : ''}
+          ${c.id_number ? `<div class="detail-meta-item"><b>ID no.:</b> ${esc(c.id_number)}</div>` : ''}
+          ${c.marital_status ? `<div class="detail-meta-item"><b>Marital status:</b> ${esc(c.marital_status)}</div>` : ''}
+          ${c.household_size ? `<div class="detail-meta-item"><b>Household size:</b> ${esc(String(c.household_size))}</div>` : ''}
+          ${c.occupation ? `<div class="detail-meta-item"><b>Occupation:</b> ${esc(c.occupation)}</div>` : ''}
+        </div>
+        ${(c.emergency_contact_name || c.emergency_contact_phone) ? `
+        <div class="detail-meta-row" style="margin-top:10px;">
+          <div class="detail-meta-item"><b>Emergency contact:</b> ${esc(c.emergency_contact_name||'—')}${c.emergency_contact_relationship?' ('+esc(c.emergency_contact_relationship)+')':''}${c.emergency_contact_phone?' · '+esc(c.emergency_contact_phone):''}</div>
+        </div>` : ''}
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
+        <select id="client-status-select" class="btn-ghost" style="font-family:'IBM Plex Sans',sans-serif;font-size:13px;padding:8px 10px;border-radius:var(--radius);border:1px solid var(--line);background:#fff;">
+          <option value="active" ${c.status==='active'?'selected':''}>Active</option>
+          <option value="onhold" ${c.status==='onhold'?'selected':''}>On hold</option>
+          <option value="closed" ${c.status==='closed'?'selected':''}>Closed</option>
+        </select>
+        ${STAFF.role==='supervisor' ? `<button class="btn btn-danger btn-small" id="btn-del-client">Delete client</button>` : ''}
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn ${CLIENT_TAB==='notes'?'active':''}" data-tab="notes">Case notes (${notes.length})</button>
+      <button class="tab-btn ${CLIENT_TAB==='followups'?'active':''}" data-tab="followups">Follow-ups (${fups.length})</button>
+      <button class="tab-btn ${CLIENT_TAB==='referrals'?'active':''}" data-tab="referrals">Referrals (${refs.length})</button>
+      <button class="tab-btn ${CLIENT_TAB==='documents'?'active':''}" data-tab="documents">Documents (${docs.length})</button>
+      <button class="tab-btn ${CLIENT_TAB==='ai'?'active':''}" data-tab="ai">✨ AI Summary</button>
+    </div>
+    ${body}`;
+}
+
+function followupRow(f, withClientName){
+  const c = clientById(f.client_id);
+  const d = daysUntil(f.due_date);
+  let badge, badgeClass;
+  if(f.status==='done'){ badge='Completed'; badgeClass='due-done'; }
+  else if(d<0){ badge='Overdue'; badgeClass='due-soon'; }
+  else if(d<=7){ badge = d===0?'Due today':`Due in ${d}d`; badgeClass='due-soon'; }
+  else { badge=`In ${d}d`; badgeClass='due-ok'; }
+  return `
+    <div class="followup-item"><div class="item-row"><div>
+      ${withClientName ? `<span class="case-id">${esc(c?c.case_id:'')} · ${esc(c?c.name:'Unknown')}</span><br>` : ''}
+      <span class="item-date">${fmtDate(f.due_date)}</span> — ${esc(f.purpose)}
+    </div><div class="row-actions">
+      <span class="due-badge ${badgeClass}">${badge}</span>
+      <a class="btn btn-ghost btn-small" href="${gcalLink(f, c?c.name:'', c?c.case_id:'')}" target="_blank" rel="noopener">📅 Add to Calendar</a>
+      ${f.status!=='done' ? `<button class="btn btn-ghost btn-small" data-done-followup="${f.id}">Mark done</button>` : ''}
+      <button class="btn btn-danger btn-small" data-del-followup="${f.id}">Delete</button>
+    </div></div></div>`;
+}
+
+function viewFollowups(){
+  const open = allOpenFollowups();
+  const done = DATA.followups.filter(f=>f.status==='done').sort((a,b)=>b.due_date.localeCompare(a.due_date));
+  return `
+    <div class="page-head"><div class="eyebrow">Scheduling</div><h1>Follow-ups</h1><div class="page-sub">Every scheduled check-in across all clients, soonest first.</div></div>
+    <div class="section-title">Open (${open.length})</div>
+    ${open.length===0 ? emptyState('No open follow-ups.') : open.map(f=>followupRow(f,true)).join('')}
+    <div class="section-title">Completed (${done.length})</div>
+    ${done.length===0 ? emptyState('No completed follow-ups yet.') : done.slice(0,10).map(f=>followupRow(f,true)).join('')}`;
+}
+
+function viewReferrals(){
+  const refs = [...DATA.referrals].sort((a,b)=>b.referral_date.localeCompare(a.referral_date));
+  return `
+    <div class="page-head"><div class="eyebrow">External services</div><h1>Referrals</h1><div class="page-sub">Referrals made to partner organizations and services.</div></div>
+    ${refs.length===0 ? emptyState("No referrals recorded yet. Add referrals from a client's detail page.") : refs.map(r=>{
+      const c = clientById(r.client_id);
+      return `<div class="referral-item"><div class="item-row"><div>
+        <span class="case-id">${esc(c?c.case_id:'')} · ${esc(c?c.name:'Unknown')}</span><br>
+        ${esc(r.service_type)} → ${esc(r.organization)}
+        <div class="item-date">${fmtDate(r.referral_date)} · ${r.outcome}</div>
+      </div><div class="row-actions"><button class="btn btn-danger btn-small" data-del-referral-global="${r.id}">Delete</button></div></div></div>`;
+    }).join('')}`;
+}
+
+function viewReports(){
+  const statusCounts = {active:0, onhold:0, closed:0};
+  DATA.clients.forEach(c=>statusCounts[c.status]=(statusCounts[c.status]||0)+1);
+  const maxStatus = Math.max(1, ...Object.values(statusCounts));
+  const serviceCounts = {};
+  DATA.referrals.forEach(r=>{ serviceCounts[r.service_type]=(serviceCounts[r.service_type]||0)+1; });
+  const serviceEntries = Object.entries(serviceCounts).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const maxService = Math.max(1, ...serviceEntries.map(e=>e[1]));
+  const fupDone = DATA.followups.filter(f=>f.status==='done').length;
+  const fupOpen = DATA.followups.length - fupDone;
+  const maxFup = Math.max(1, fupDone, fupOpen);
+  const notesByClient = {};
+  DATA.notes.forEach(n=>{ notesByClient[n.client_id]=(notesByClient[n.client_id]||0)+1; });
+  const topClients = Object.entries(notesByClient).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const maxNotes = Math.max(1, ...topClients.map(e=>e[1]));
+
+  // Referral success rate by type (success = outcome 'completed')
+  const referralByType = {};
+  DATA.referrals.forEach(r=>{
+    if(!referralByType[r.service_type]) referralByType[r.service_type] = {total:0, completed:0};
+    referralByType[r.service_type].total++;
+    if(r.outcome==='completed') referralByType[r.service_type].completed++;
+  });
+  const successEntries = Object.entries(referralByType)
+    .map(([k,v])=>[k, Math.round((v.completed/v.total)*100), v.total])
+    .sort((a,b)=>b[1]-a[1]);
+
+  // Average time-to-close (days), based on closed_at vs intake_date
+  const closedClients = DATA.clients.filter(c=>c.status==='closed' && c.closed_at && c.intake_date);
+  const closeDurations = closedClients.map(c=>{
+    const intake = new Date(c.intake_date+'T00:00:00');
+    const closed = new Date(c.closed_at);
+    return Math.max(0, Math.round((closed-intake)/86400000));
+  });
+  const avgDaysToClose = closeDurations.length ? Math.round(closeDurations.reduce((a,b)=>a+b,0)/closeDurations.length) : null;
+
+  // Caseload balancing: active cases per staff member
+  const caseloadByStaff = {};
+  DATA.clients.filter(c=>c.status==='active').forEach(c=>{
+    const key = c.created_by || 'unassigned';
+    caseloadByStaff[key] = (caseloadByStaff[key]||0)+1;
+  });
+  const caseloadEntries = Object.entries(caseloadByStaff)
+    .map(([id,v])=>[id==='unassigned' ? 'Unassigned' : staffNameById(id), v])
+    .sort((a,b)=>b[1]-a[1]);
+  const maxCaseload = Math.max(1, ...caseloadEntries.map(e=>e[1]));
+
+  return `
+    <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;">
+      <div><div class="eyebrow">Summary</div><h1>Reports</h1><div class="page-sub">Aggregate view across the current caseload.</div></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost" id="btn-print">Print</button>
+        <button class="btn" id="btn-export-pdf">⬇ Download PDF report</button>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-card"><div class="stat-num">${avgDaysToClose===null ? '—' : avgDaysToClose}</div><div class="stat-label">Avg. days to close (${closeDurations.length} closed case${closeDurations.length===1?'':'s'})</div></div>
+      <div class="stat-card"><div class="stat-num">${DATA.referrals.length ? Math.round((DATA.referrals.filter(r=>r.outcome==='completed').length/DATA.referrals.length)*100) : 0}%</div><div class="stat-label">Overall referral success rate</div></div>
+      <div class="stat-card"><div class="stat-num">${caseloadEntries.length}</div><div class="stat-label">Staff carrying active cases</div></div>
+    </div>
+    <div class="report-grid">
+      <div class="report-card"><h3>Clients by status</h3>
+        ${Object.entries(statusCounts).map(([k,v])=>`<div class="bar-row"><div class="bar-label">${k==='onhold'?'On hold':k.charAt(0).toUpperCase()+k.slice(1)}</div><div class="bar-track"><div class="bar-fill" style="width:${(v/maxStatus*100)}%"></div></div><div class="bar-val">${v}</div></div>`).join('')}
+      </div>
+      <div class="report-card"><h3>Follow-ups: open vs completed</h3>
+        <div class="bar-row"><div class="bar-label">Open</div><div class="bar-track"><div class="bar-fill" style="width:${(fupOpen/maxFup*100)}%"></div></div><div class="bar-val">${fupOpen}</div></div>
+        <div class="bar-row"><div class="bar-label">Completed</div><div class="bar-track"><div class="bar-fill" style="width:${(fupDone/maxFup*100)}%"></div></div><div class="bar-val">${fupDone}</div></div>
+      </div>
+      <div class="report-card"><h3>Referrals by service type</h3>
+        ${serviceEntries.length===0 ? emptyState('No referrals yet.') : serviceEntries.map(([k,v])=>`<div class="bar-row"><div class="bar-label">${esc(k)}</div><div class="bar-track"><div class="bar-fill" style="width:${(v/maxService*100)}%"></div></div><div class="bar-val">${v}</div></div>`).join('')}
+      </div>
+      <div class="report-card"><h3>Most-documented cases</h3>
+        ${topClients.length===0 ? emptyState('No case notes yet.') : topClients.map(([id,v])=>{ const c=clientById(id); return `<div class="bar-row"><div class="bar-label">${esc(c?c.name:'Unknown')}</div><div class="bar-track"><div class="bar-fill" style="width:${(v/maxNotes*100)}%"></div></div><div class="bar-val">${v}</div></div>`; }).join('')}
+      </div>
+      <div class="report-card"><h3>Referral success rate by type</h3>
+        ${successEntries.length===0 ? emptyState('No referrals yet.') : successEntries.map(([k,pct,total])=>`<div class="bar-row"><div class="bar-label">${esc(k)}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div><div class="bar-val">${pct}%</div></div>`).join('')}
+      </div>
+      <div class="report-card"><h3>Caseload by staff member (active cases)</h3>
+        ${caseloadEntries.length===0 ? emptyState('No active cases yet.') : caseloadEntries.map(([name,v])=>`<div class="bar-row"><div class="bar-label">${esc(name)}</div><div class="bar-track"><div class="bar-fill" style="width:${(v/maxCaseload*100)}%"></div></div><div class="bar-val">${v}</div></div>`).join('')}
+      </div>
+    </div>`;
+}
+
+function staffNameById(id){
+  const s = DATA.orgStaff.find(x=>x.id===id);
+  return s ? s.name : 'Unknown user';
+}
+
+function viewAudit(){
+  const entries = DATA.auditLog || [];
+  return `
+    <div class="page-head">
+      <div class="eyebrow">Accountability</div>
+      <h1>Audit Log</h1>
+      <div class="page-sub">A record of who did what, most recent first. Visible to supervisors only.</div>
+    </div>
+    ${entries.length===0 ? emptyState('No activity recorded yet — actions will appear here as your team uses the app.') : entries.map(e=>`
+      <div class="note-item">
+        <div class="item-row">
+          <div>
+            <span class="case-id">${esc(staffNameById(e.actor_id))}</span>
+            <div class="note-date">${new Date(e.created_at).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}</div>
+            <div class="note-text">${esc(e.action)}</div>
+          </div>
+        </div>
+      </div>`).join('')}
+  `;
+}
+
+// ---------- Event handlers ----------
+function attachHandlers(){
+  document.querySelectorAll('[data-open-client]').forEach(el=>{
+    el.addEventListener('click', ()=>{ ACTIVE_CLIENT = el.getAttribute('data-open-client'); CLIENT_TAB='notes'; VIEW='client-detail'; render(); });
+  });
+  const searchInput = document.getElementById('client-search');
+  if(searchInput){
+    searchInput.addEventListener('input', ()=>{
+      CLIENT_SEARCH = searchInput.value;
+      const cursorPos = searchInput.selectionStart;
+      render();
+      const newInput = document.getElementById('client-search');
+      if(newInput){ newInput.focus(); newInput.setSelectionRange(cursorPos, cursorPos); }
+    });
+  }
+  const statusFilter = document.getElementById('client-status-filter');
+  if(statusFilter){
+    statusFilter.addEventListener('change', ()=>{
+      CLIENT_STATUS_FILTER = statusFilter.value;
+      render();
+    });
+  }
+
+  const btnNew = document.getElementById('btn-new-client');
+  if(btnNew) btnNew.addEventListener('click', ()=>{ SHOW_CLIENT_FORM = !SHOW_CLIENT_FORM; render(); });
+  const btnCancel = document.getElementById('btn-cancel-client');
+  if(btnCancel) btnCancel.addEventListener('click', ()=>{ SHOW_CLIENT_FORM=false; render(); });
+
+  const formClient = document.getElementById('form-client');
+  if(formClient) formClient.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    if(demoBlocked()) return;
+    const fd = new FormData(formClient);
+    const caseId = 'CASE-' + (1000 + DATA.clients.length + 1);
+    const newClientId = crypto.randomUUID();
+    const { error } = await supa.from('clients').insert({
+      id: newClientId,
+      org_id: STAFF.org_id, case_id: caseId, name: fd.get('name').trim(), phone: fd.get('phone').trim(),
+      dob: fd.get('dob') || null, gender: fd.get('gender') || null, id_number: fd.get('idNumber').trim() || null,
+      address: fd.get('address').trim(), marital_status: fd.get('maritalStatus') || null,
+      household_size: fd.get('householdSize') ? parseInt(fd.get('householdSize'),10) : null,
+      occupation: fd.get('occupation').trim() || null,
+      emergency_contact_name: fd.get('emergencyName').trim() || null,
+      emergency_contact_relationship: fd.get('emergencyRelationship').trim() || null,
+      emergency_contact_phone: fd.get('emergencyPhone').trim() || null,
+      intake_date: fd.get('intakeDate') || todayISO(),
+      status: fd.get('status') || 'active', created_by: STAFF.id
+    });
+    if(error){ toast('Could not save client: ' + error.message); return; }
+    const intakeNote = fd.get('intakeNote').trim();
+    if(intakeNote){
+      await supa.from('case_notes').insert({ client_id: newClientId, author_id: STAFF.id, note_date: todayISO(), text: intakeNote });
+    }
+    await logAudit(`Registered client ${caseId} · ${fd.get('name').trim()}`, 'clients', newClientId);
+    await loadAll();
+    SHOW_CLIENT_FORM = false;
+    toast('Client registered');
+    render();
+  });
+
+  const backLink = document.getElementById('back-to-clients');
+  if(backLink) backLink.addEventListener('click', ()=>{ VIEW='clients'; ACTIVE_CLIENT=null; render(); });
+  document.querySelectorAll('[data-tab]').forEach(el=>{ el.addEventListener('click', ()=>{ CLIENT_TAB = el.getAttribute('data-tab'); render(); }); });
+
+  const statusSelect = document.getElementById('client-status-select');
+  if(statusSelect) statusSelect.addEventListener('change', async ()=>{
+    if(demoBlocked()){ render(); return; }
+    const newStatus = statusSelect.value;
+    const c = clientById(ACTIVE_CLIENT);
+    const update = { status: newStatus };
+    update.closed_at = newStatus === 'closed' ? new Date().toISOString() : null;
+    const { error } = await supa.from('clients').update(update).eq('id', ACTIVE_CLIENT);
+    if(error){ toast('Could not update status: ' + error.message); return; }
+    await logAudit(`Changed status of ${c ? c.case_id + ' · ' + c.name : 'a client'} to "${newStatus}"`, 'clients', ACTIVE_CLIENT);
+    await loadAll();
+    toast('Status updated');
+    render();
+  });
+
+  const btnDelClient = document.getElementById('btn-del-client');
+  if(btnDelClient) btnDelClient.addEventListener('click', async ()=>{
+    if(demoBlocked()) return;
+    if(!confirm('Delete this client and all their notes, follow-ups, and referrals? This cannot be undone.')) return;
+    const c = clientById(ACTIVE_CLIENT);
+    const { error } = await supa.from('clients').delete().eq('id', ACTIVE_CLIENT);
+    if(error){ toast('Could not delete: ' + error.message); return; }
+    await logAudit(`Deleted client ${c ? c.case_id + ' · ' + c.name : ACTIVE_CLIENT}`, 'clients', ACTIVE_CLIENT);
+    await loadAll();
+    VIEW='clients'; ACTIVE_CLIENT=null;
+    toast('Client deleted');
+    render();
+  });
+
+  const formNote = document.getElementById('form-note');
+  if(formNote) formNote.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    if(demoBlocked()) return;
+    const fd = new FormData(formNote);
+    const { error } = await supa.from('case_notes').insert({ client_id: ACTIVE_CLIENT, author_id: STAFF.id, note_date: todayISO(), text: fd.get('text').trim() });
+    if(error){ toast('Could not save note: ' + error.message); return; }
+    const c = clientById(ACTIVE_CLIENT);
+    await logAudit(`Added case note for ${c ? c.case_id + ' · ' + c.name : 'a client'}`, 'case_notes', ACTIVE_CLIENT);
+    await loadAll();
+    toast('Note added');
+    render();
+  });
+  document.querySelectorAll('[data-del-note]').forEach(el=>{
+    el.addEventListener('click', async ()=>{ if(demoBlocked()) return; await supa.from('case_notes').delete().eq('id', el.getAttribute('data-del-note')); await loadAll(); render(); });
+  });
+
+  const formFollowup = document.getElementById('form-followup');
+  if(formFollowup) formFollowup.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    if(demoBlocked()) return;
+    const fd = new FormData(formFollowup);
+    const { error } = await supa.from('followups').insert({ client_id: ACTIVE_CLIENT, due_date: fd.get('dueDate'), purpose: fd.get('purpose').trim(), status:'open', assigned_to: STAFF.id });
+    if(error){ toast('Could not schedule: ' + error.message); return; }
+    const c = clientById(ACTIVE_CLIENT);
+    await logAudit(`Scheduled follow-up for ${c ? c.case_id + ' · ' + c.name : 'a client'}`, 'followups', ACTIVE_CLIENT);
+    await loadAll();
+    toast('Follow-up scheduled');
+    render();
+  });
+  document.querySelectorAll('[data-done-followup]').forEach(el=>{
+    el.addEventListener('click', async ()=>{ if(demoBlocked()) return; await supa.from('followups').update({status:'done'}).eq('id', el.getAttribute('data-done-followup')); await logAudit('Marked a follow-up as done', 'followups', el.getAttribute('data-done-followup')); await loadAll(); render(); });
+  });
+  document.querySelectorAll('[data-del-followup]').forEach(el=>{
+    el.addEventListener('click', async ()=>{ if(demoBlocked()) return; await supa.from('followups').delete().eq('id', el.getAttribute('data-del-followup')); await loadAll(); render(); });
+  });
+
+  const formReferral = document.getElementById('form-referral');
+  if(formReferral) formReferral.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    if(demoBlocked()) return;
+    const fd = new FormData(formReferral);
+    const { error } = await supa.from('referrals').insert({ client_id: ACTIVE_CLIENT, service_type: fd.get('serviceType').trim(), organization: fd.get('organization').trim(), referral_date: fd.get('date')||todayISO(), outcome: fd.get('outcome')||'pending' });
+    if(error){ toast('Could not save referral: ' + error.message); return; }
+    const c = clientById(ACTIVE_CLIENT);
+    await logAudit(`Added referral (${fd.get('serviceType').trim()} → ${fd.get('organization').trim()}) for ${c ? c.case_id + ' · ' + c.name : 'a client'}`, 'referrals', ACTIVE_CLIENT);
+    await loadAll();
+    toast('Referral added');
+    render();
+  });
+  document.querySelectorAll('[data-del-referral]').forEach(el=>{
+    el.addEventListener('click', async ()=>{ if(demoBlocked()) return; await supa.from('referrals').delete().eq('id', el.getAttribute('data-del-referral')); await loadAll(); render(); });
+  });
+  document.querySelectorAll('[data-del-referral-global]').forEach(el=>{
+    el.addEventListener('click', async ()=>{ if(demoBlocked()) return; await supa.from('referrals').delete().eq('id', el.getAttribute('data-del-referral-global')); await loadAll(); render(); });
+  });
+
+  const formDocument = document.getElementById('form-document');
+  if(formDocument) formDocument.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    if(demoBlocked()) return;
+    const fileInput = document.getElementById('document-file-input');
+    const file = fileInput.files[0];
+    if(!file) return;
+    if(file.size > 20 * 1024 * 1024){ toast('File is too large (max 20MB).'); return; }
+    const fd = new FormData(formDocument);
+    const label = fd.get('label').trim();
+    DOC_UPLOADING = true; render();
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const storagePath = `${STAFF.org_id}/${ACTIVE_CLIENT}/${Date.now()}_${safeName}`;
+    const { error: upErr } = await supa.storage.from('case-documents').upload(storagePath, file);
+    if(upErr){ DOC_UPLOADING = false; toast('Upload failed: ' + upErr.message); render(); return; }
+    const { error: dbErr } = await supa.from('documents').insert({
+      client_id: ACTIVE_CLIENT, org_id: STAFF.org_id, uploaded_by: STAFF.id,
+      file_name: file.name, file_path: storagePath, file_type: file.type, file_size: file.size,
+      label: label || null
+    });
+    DOC_UPLOADING = false;
+    if(dbErr){ toast('Could not save document record: ' + dbErr.message); render(); return; }
+    const c = clientById(ACTIVE_CLIENT);
+    await logAudit(`Uploaded document "${file.name}" for ${c ? c.case_id + ' · ' + c.name : 'a client'}`, 'documents', ACTIVE_CLIENT);
+    await loadAll();
+    toast('Document uploaded');
+    render();
+  });
+  document.querySelectorAll('[data-view-document]').forEach(el=>{
+    el.addEventListener('click', async ()=>{
+      if(demoBlocked()) return;
+      const doc = DATA.documents.find(d=>d.id===el.getAttribute('data-view-document'));
+      if(!doc) return;
+      const { data, error } = await supa.storage.from('case-documents').createSignedUrl(doc.file_path, 300);
+      if(error){ toast('Could not open file: ' + error.message); return; }
+      window.open(data.signedUrl, '_blank');
+    });
+  });
+  document.querySelectorAll('[data-del-document]').forEach(el=>{
+    el.addEventListener('click', async ()=>{
+      if(demoBlocked()) return;
+      if(!confirm('Delete this document? This cannot be undone.')) return;
+      const doc = DATA.documents.find(d=>d.id===el.getAttribute('data-del-document'));
+      if(!doc) return;
+      await supa.storage.from('case-documents').remove([doc.file_path]);
+      await supa.from('documents').delete().eq('id', doc.id);
+      await logAudit(`Deleted document "${doc.file_name}"`, 'documents', doc.client_id);
+      await loadAll();
+      toast('Document deleted');
+      render();
+    });
+  });
+
+  const btnGenSummary = document.getElementById('btn-generate-summary');
+  if(btnGenSummary) btnGenSummary.addEventListener('click', async ()=>{
+    if(demoBlocked()) return;
+    AI_SUMMARY_LOADING = true; render();
+    const c = clientById(ACTIVE_CLIENT);
+    try{
+      const { data, error } = await supa.functions.invoke('summarize-case', { body: { clientId: ACTIVE_CLIENT } });
+      if(error) throw error;
+      if(data && data.error) throw new Error(data.error);
+      await logAudit(`Generated AI summary for ${c ? c.case_id + ' · ' + c.name : 'a client'}`, 'case_summaries', ACTIVE_CLIENT);
+      await loadAll();
+      toast('Summary generated');
+    }catch(err){
+      toast('Could not generate summary: ' + (err && err.message ? err.message : String(err)));
+    }
+    AI_SUMMARY_LOADING = false;
+    render();
+  });
+
+  const btnDismissInvite = document.getElementById('btn-dismiss-invite');
+  if(btnDismissInvite) btnDismissInvite.addEventListener('click', ()=>{ LAST_INVITE_CODE = null; render(); });
+  const btnPrint = document.getElementById('btn-print');
+  if(btnPrint) btnPrint.addEventListener('click', ()=>window.print());
+  const btnExportPdf = document.getElementById('btn-export-pdf');
+  if(btnExportPdf) btnExportPdf.addEventListener('click', generateFunderPDF);
+}
+
+// ---------- PDF report export ----------
+function generateFunderPDF(){
+  if(!window.jspdf){ toast('PDF library did not load — check your internet connection.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+  const marginX = 56;
+  let y = 64;
+  const lineGap = 18;
+
+  function heading(text){
+    doc.setFont('helvetica','bold'); doc.setFontSize(11);
+    doc.text(text, marginX, y); y += lineGap + 4;
+    doc.setFont('helvetica','normal'); doc.setFontSize(10.5);
+  }
+  function line(text){
+    doc.text(text, marginX, y); y += lineGap;
+  }
+  function spacer(extra){ y += (extra||10); }
+  function ensureRoom(){ if(y > 740){ doc.addPage(); y = 64; } }
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(18);
+  doc.text('Case Management Summary Report', marginX, y); y += 26;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  doc.setTextColor(90,90,90);
+  doc.text(`Generated ${new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}`, marginX, y);
+  doc.setTextColor(0,0,0);
+  y += 30;
+
+  const statusCounts = {active:0, onhold:0, closed:0};
+  DATA.clients.forEach(c=>statusCounts[c.status]=(statusCounts[c.status]||0)+1);
+  heading('Caseload Overview');
+  line(`Total clients served: ${DATA.clients.length}`);
+  line(`Active cases: ${statusCounts.active}`);
+  line(`On hold: ${statusCounts.onhold}`);
+  line(`Closed cases: ${statusCounts.closed}`);
+  spacer();
+
+  const closedClients = DATA.clients.filter(c=>c.status==='closed' && c.closed_at && c.intake_date);
+  const closeDurations = closedClients.map(c=>{
+    const intake = new Date(c.intake_date+'T00:00:00');
+    const closed = new Date(c.closed_at);
+    return Math.max(0, Math.round((closed-intake)/86400000));
+  });
+  const avgDaysToClose = closeDurations.length ? Math.round(closeDurations.reduce((a,b)=>a+b,0)/closeDurations.length) : null;
+  ensureRoom();
+  heading('Case Duration');
+  line(avgDaysToClose===null ? 'No closed cases with recorded close dates yet.' : `Average time to close a case: ${avgDaysToClose} days (based on ${closeDurations.length} closed case${closeDurations.length===1?'':'s'})`);
+  spacer();
+
+  ensureRoom();
+  heading('Follow-up Activity');
+  const fupDone = DATA.followups.filter(f=>f.status==='done').length;
+  const fupOpen = DATA.followups.length - fupDone;
+  line(`Total follow-ups scheduled: ${DATA.followups.length}`);
+  line(`Completed: ${fupDone}   Open: ${fupOpen}`);
+  spacer();
+
+  ensureRoom();
+  heading('Referrals & Service Outcomes');
+  line(`Total referrals made: ${DATA.referrals.length}`);
+  const overallRate = DATA.referrals.length ? Math.round((DATA.referrals.filter(r=>r.outcome==='completed').length/DATA.referrals.length)*100) : 0;
+  line(`Overall referral success rate: ${overallRate}%`);
+  spacer(6);
+  const referralByType = {};
+  DATA.referrals.forEach(r=>{
+    if(!referralByType[r.service_type]) referralByType[r.service_type] = {total:0, completed:0};
+    referralByType[r.service_type].total++;
+    if(r.outcome==='completed') referralByType[r.service_type].completed++;
+  });
+  const successEntries = Object.entries(referralByType).map(([k,v])=>[k, Math.round((v.completed/v.total)*100), v.total]).sort((a,b)=>b[1]-a[1]);
+  if(successEntries.length===0){ line('No referrals recorded yet.'); }
+  else{
+    doc.setFont('helvetica','bold'); line('By service type:'); doc.setFont('helvetica','normal');
+    successEntries.forEach(([k,pct,total])=>{ ensureRoom(); line(`  ${k}: ${pct}% success (${total} referral${total===1?'':'s'})`); });
+  }
+  spacer();
+
+  ensureRoom();
+  heading('Staff Caseload Distribution');
+  const caseloadByStaff = {};
+  DATA.clients.filter(c=>c.status==='active').forEach(c=>{
+    const key = c.created_by || 'unassigned';
+    caseloadByStaff[key] = (caseloadByStaff[key]||0)+1;
+  });
+  const caseloadEntries = Object.entries(caseloadByStaff).map(([id,v])=>[id==='unassigned'?'Unassigned':staffNameById(id), v]).sort((a,b)=>b[1]-a[1]);
+  if(caseloadEntries.length===0){ line('No active cases currently assigned.'); }
+  else{ caseloadEntries.forEach(([name,v])=>{ ensureRoom(); line(`  ${name}: ${v} active case${v===1?'':'s'}`); }); }
+
+  doc.save(`case-management-report-${todayISO()}.pdf`);
+  toast('PDF report downloaded');
+}
+
+// ---------- Init ----------
+(async function init(){
+  try{
+    if(!CONFIGURED){ renderRoot(); return; }
+    await checkSession();
+    if(SESSION && STAFF) await loadAll();
+    renderRoot();
+    if(supa){
+      supa.auth.onAuthStateChange(async (event)=>{
+        if(event==='SIGNED_OUT'){ SESSION=null; STAFF=null; renderRoot(); }
+        if(event==='PASSWORD_RECOVERY'){ AUTH_MODE='reset'; renderRoot(); }
+      });
+    }
+  }catch(err){
+    console.error('Init error:', err);
+    document.getElementById('root').innerHTML = `
+      <div class="config-warning">
+        <b>Something went wrong connecting to the database.</b><br><br>
+        Error detail: <code>${esc(err && err.message ? err.message : String(err))}</code><br><br>
+        Double-check that <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code>
+        near the top of this file are pasted correctly (no extra spaces, quotes intact,
+        full key copied) and that <code>schema.sql</code> has been run in your Supabase project.
+      </div>`;
+  }
+})();
+</script>
+</body>
+</html>
